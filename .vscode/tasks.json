@@ -1,0 +1,11 @@
+{
+    "version": "2.0.0",
+    "tasks": [{
+        "label": "Bitki tanıma uygulamasını aç",
+        "type": "process",
+        "command": "python",
+        "args": ["${workspaceFolder}/main.py"],
+        "group": {"kind": "build", "isDefault": true},
+        "problemMatcher": []
+    }]
+}
