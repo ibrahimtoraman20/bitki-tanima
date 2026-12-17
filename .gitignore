@@ -8,3 +8,8 @@ fotograflar/
 *.log
 .DS_Store
 Thumbs.db
+model/
+*.pt
+*.tar.gz
+*.part
+*.ipynb_checkpoints/
