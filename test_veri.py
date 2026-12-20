@@ -15,6 +15,11 @@ def xml(dosya, tur, tip, i):
 
 
 class TestVeri(unittest.TestCase):
+    def test_media_id(self):
+        veri = b"<Image><ObservationId>23</ObservationId><MediaId>78</MediaId><Species>Olea europaea L.</Species><Content>Leaf</Content></Image>"
+        self.assertEqual(oku(veri), ("78.jpg", "Olea europaea", "yaprak", "23"))
+        self.assertEqual(oku(veri.replace(b"<MediaId>78</MediaId>", b""), "train/78.xml")[0], "78.jpg")
+
     def test_tur_ve_tip(self):
         self.assertEqual(oku(xml("a.jpg", "Olea europaea", "Entire", 42)),
                          ("a.jpg", "Olea europaea", "agac", "42"))
@@ -39,8 +44,12 @@ class TestVeri(unittest.TestCase):
                     for i in range(21):
                         for tip in ("Leaf","Entire"):
                             ad = tur+str(i)+tip
-                            ekle(ad+".xml", xml(ad+".jpg",tur,tip,i))
-                            ekle(ad+".jpg", (tur+str(i%20)+tip).encode())
+                            etiket = xml(ad+".jpg",tur,tip,i)
+                            if tip == "Entire":
+                                etiket = etiket.replace(f"<FileName>{ad}.jpg</FileName>".encode(),
+                                                        f"<MediaId>{ad}</MediaId>".encode())
+                            ekle(ad+".xml", etiket)
+                            ekle(ad+".JPEG", (tur+str(i%20)+tip).encode())
             hazirla(arsiv,dizin)
             turler, satirlar = kayit_oku(dizin)
             self.assertEqual(len(satirlar),80)

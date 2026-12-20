@@ -1,23 +1,38 @@
 # Fotoğraftan bitki tanıma
 
-Görüntü İşleme final projesi · 2. gün
+Görüntü İşleme final projesi. Tek bir yaprağı veya ağacı fotoğraflayın. Uygulama en yakın üç türü sıralar ve uygun yapraklarda şekli ölçer. Fotoğraf yerel bilgisayarda işlenir.
 
-İlk sürüm tek yeşil yaprağı açık zeminden ayırır ve şekil özelliklerini hesaplar.
-Tür tahmini için aşağıdaki ikinci gün eğitim adımlarını tamamlayın. Yeşil bir nesnenin gerçekten yaprak olduğunu henüz doğrulamaz.
+## Çalıştırma
 
-## İlk günün yaprak analizi ekranını çalıştırma
-
-Python 3.10 veya üzeri ve güncel bir tarayıcı yeterli. Ek paket gerekmez.
-VS Code ile bitki-tanima klasörünü açın. Python ve Python Debugger eklentileri kuruluysa Python yorumlayıcınızı seçip F5 tuşuna basın. Hata ayıklamayı Shift+F5 ile durdurabilirsiniz.
-Alternatif olarak proje klasöründe terminalden çalıştırın.
+Windows ve Python 3.11 ile Baslat.cmd dosyasını açın. İlk kurulum için internet gerekir. Sonraki açılışlarda çevrimdışı çalışır. VS Code içinde ilk kurulum sonrası F5 kullanabilirsiniz. Terminalde Ctrl+C uygulamayı durdurur.
 
 ~~~powershell
-python main.py
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements.txt
+.venv/Scripts/python.exe main.py
 ~~~
 
-Tarayıcı açılmazsa terminalde yazan yerel adresi açın. Durdurmak için Ctrl+C kullanın.
-İlk açılıştaki yapay örnek yalnızca işlemleri gösterir. Fotoğraf seç düğmesiyle kendi
-JPG, PNG veya WebP dosyanızı deneyin. Fotoğraf sunucuda saklanmaz.
+Fotoğraf seç ile JPG, PNG veya WebP açın. Örneği dene düğmesi yapay bir yaprak üzerinde yalnızca şekil ölçer.
+
+## Modelin sınırları
+
+Model ak dut, at kestanesi, ceviz, dağ akçaağacı, huş, kestane, kiraz, nar, saplı meşe ve zeytin arasında seçim yapar. Skorlar bu listeye göredir. Bilinmeyen bir tür yüksek skor alabilir.
+
+| Test grubu | Doğru / toplam | Tür doğruluğu |
+|---|---:|---:|
+| Yaprak | 231 / 272 | %84,9 |
+| Bütün ağaç | 20 / 42 | %47,6 |
+| Birlikte | 251 / 314 | %79,9 |
+
+[PlantCLEF 2015](https://www.imageclef.org/lifeclef/2015/plant) fotoğrafları Tela Botanica ve Pl@ntNet katılımcılarından gelir. [Kaggle kopyasında](https://www.kaggle.com/datasets/datajameson/planclef) 91.758 JPEG bulunuyor. Tür adları klasörlerden alındı. Çekim grubunu openai/clip-vit-base-patch32 tahmin etti. Bu gruplar elle doğrulanmadı. Rapordaki görünüm skoru CLIP ile uyumu gösterir.
+
+Birebir tekrarlar SHA-256 ile elendi. 1.472 eğitim, 314 doğrulama ve 314 test fotoğrafı kullanıldı. Aynı gözlemin farklı fotoğrafları iki kümeye düşmüş olabilir. Sonuçlar bu ayrımla sınırlıdır. Bütün ağaç test grubu küçüktür.
+
+## Tekrar eğitim
+
+Bitki_Egitimi.ipynb dosyasını Google Colab'da T4 ile çalıştırın. Defter yaklaşık 18 GB indirir. MobileNetV3 Small sabit özellikler çıkarır. Son doğrusal katman 20 tür ve görünüm birleşimini öğrenir. Doğrulama kaybının en düşük olduğu tur seçilir. İndirilen ZIP içindeki model klasörünü proje köküne koyun. XML etiketli özgün arşiv için veri_hazirla.py ayrıca kullanılabilir.
+
+Testleri python -m unittest ile çalıştırın. İlk gün şekil ölçümü, ikinci gün eğitim altyapısı, üçüncü gün eğitim sonucu ve arayüz birleştirildi.
 
 ## Çekim ve analiz
 
@@ -35,69 +50,3 @@ Yeşil arka plan, üst üste yapraklar veya sararmış yapraklar hatalı sonuç 
 - Hafta 2–3 kapsamında renk uzayı dönüşümü ve yeniden boyutlandırma kullanıldı.
 - Hafta 4–5 kapsamında işlenen morfolojik kapatma Python ile yazıldı. OpenCV karşılığı cv2.MORPH_CLOSE işlemidir.
 - Hafta 10 kapsamındaki eşikleme, HSV kanallarına uygulandı.
-
-## Kontrol
-
-~~~powershell
-python -m unittest -v
-~~~
-
-Testler küçük boşluk, gürültü, komşuluk, 90 derece döndürme, boş zemin, kesik yaprak ve bozuk veri durumlarını kapsar.
-Hafta 5 klasöründeki my_binary_img.png dosyasıyla yeşil alan bulunamadığı uyarısını kontrol edebilirsiniz.
-
-## Üç günlük plan
-
-1. Fotoğraf seçimi, maskeleme, sınır bulma ve ölçüm.
-2. Etiketli gerçek fotoğraflardan seçili türler için sınıflandırıcı eğitimi. Aynı yaprağın farklı çekimlerini aynı grupta tutarak eğitim ve test kümelerini ayırma.
-3. Tür sonucunu arayüzde gösterme, belirsiz örnekleri ele alma ve ayrı test kümesindeki sonuçları raporlama.
-
-## 2. gün • Ağaç ve yaprak fotoğraflarından tür tahmini
-
-İlk günün yaprak ölçüm ekranı çalışmaya devam eder. İkinci aşama eğitim ve komut satırından
-tahmin içindir. Depoda eğitilmiş ağırlık bulunmaz. Arayüz bağlantısı üçüncü aşamadadır.
-
-### Colab ile eğitim
-
-1. [Google Colab](https://colab.research.google.com/) içinde Dosya → Not defteri yükle ile
-   [Bitki_Egitimi.ipynb](Bitki_Egitimi.ipynb) dosyasını açın.
-2. Çalışma zamanı → Tümünü çalıştır seçeneğini kullanın. GPU isteğe bağlıdır.
-   Colab ortamında en az 25 GB boş alan gerekir. Yaklaşık 16 GB veri indirilir.
-3. Son hücrenin indirdiği bitki-modeli.zip arşivini proje klasörüne çıkarın.
-   Model ve rapor sırasıyla model/bitki.pt ve model/rapor.json konumunda olmalıdır.
-
-### Bilgisayarda çalıştırma
-
-Python 3.11 önerilir. Colab çıktınız varsa ilk ve son komut yeterlidir.
-
-~~~powershell
-python -m pip install -r requirements.txt
-python veri_hazirla.py --indir
-python egit.py
-python tahmin.py "fotograf.jpg"
-~~~
-
-Arşiv hazırsa indirme yerine python veri_hazirla.py --arsiv "dosya.tar.gz" kullanın.
-Eğitimde önceden eğitilmiş ağırlıklar indirilir. Tahmin sırasında internet gerekmez.
-Yalnızca kendi ürettiğiniz veya güvendiğiniz model dosyalarını kullanın.
-
-### Deney düzeni
-
-- Kaynak olarak [LifeCLEF 2015 Plant](https://www.imageclef.org/lifeclef/2015/plant)
-  eğitim paketi kullanılır. Görseller Pl@ntNet ve Tela Botanica katılımcılarına aittir.
-  [Arşiv](https://lab.plantnet.org/LifeCLEF/PlantCLEF2015/TrainingPackage/) ve görseller Git'e eklenmez.
-- Leaf ve Entire etiketleri sırasıyla yaprak ve bütün ağaç görünümü için kullanılır.
-  TURLER listesindeki sıraya göre her görünümde en az 10 gözlemi bulunan en fazla 10 tür alınır.
-  Hangi türlerin seçildiğini eğitim sonundaki rapor gösterir.
-- Dosya içeriği aynıysa sadece bir kopya saklanır. Tür ve gözlem numarası birlikte gruplanır.
-  Eğitim, doğrulama ve test hedefi yaklaşık %70, %15 ve %15'tir.
-  Aynı bitki farklı gözlem kodlarıyla kaydedilmişse bu yöntem bunu saptayamaz.
-- ImageNet ağırlıklı MobileNetV3 Small sabit tutulur. Doğrusal katman tür ve görünüm
-  çiftlerini öğrenir. Sadece eğitimde yatay yansıtma uygulanır. En düşük doğrulama
-  kaybı olan tur seçilir. Testte tür ve görünüm doğrulukları, her görünüm için ayrı
-  tür doğruluğu ve karışıklık matrisi hesaplanır. Küçük test grupları yanıltıcı olabilir.
-- Sonuçlar yalnızca modelin bildiği türler arasındaki göreli skorlardır.
-  Listede olmayan bir bitki veya ilgisiz bir nesne de yüksek skor alabilir.
-  Bu aşamada bilinmeyen tür reddi yoktur.
-
-Veri akışı ve yaprak testleri için python -m unittest -v çalıştırın.
-Yapay arşiv testi sınıflandırma başarısını ölçmez.

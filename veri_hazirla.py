@@ -29,14 +29,19 @@ GORUNUM = ("yaprak", "agac")
 BOLUMLER = ("egitim", "dogrulama", "test")
 
 
-def oku(xml):
+def oku(xml, xml_adi=""):
     alan = {e.tag.split("}")[-1].lower(): (e.text or "").strip()
             for e in ET.fromstring(xml).iter()}
     tur = " ".join(alan.get("species", "").split()[:2])
     tip = alan.get("content") or alan.get("viewcontent", "")
     tip = {"leaf": "yaprak", "entire": "agac"}.get(tip.lower())
     gozlem = alan.get("observationid", "")
+    # PlantCLEF 2015 kayıtları FileName yerine MediaId içerebilir.
     dosya = Path(alan.get("filename", "")).name
+    if not dosya:
+        kimlik = alan.get("mediaid") or Path(xml_adi).stem
+        if kimlik:
+            dosya = kimlik + ".jpg"
     if tur in TURLER and tip and gozlem and dosya:
         return dosya, tur, tip, gozlem
 
@@ -86,16 +91,19 @@ def hazirla(arsiv, hedef=Path("veri")):
     with tarfile.open(arsiv, "r|*") as tar:
         for f in tar:
             if f.isfile() and f.name.lower().endswith(".xml") and f.size < 1_000_000:
-                r = oku(tar.extractfile(f).read())
+                r = oku(tar.extractfile(f).read(), f.name)
                 if r:
-                    secilen[r[0]] = r
+                    secilen[Path(r[0]).stem.casefold()] = r
+                    secilen[Path(f.name).stem.casefold()] = r
     print(len(secilen), "aday fotoğraf")
     if not secilen:
         raise ValueError("Arşivde uygun XML etiketi bulunamadı.")
     kayitlar, gorulen = [], set()
     with tarfile.open(arsiv, "r|*") as tar:
         for f in tar:
-            ad = Path(f.name).name
+            if Path(f.name).suffix.lower() not in {".jpg", ".jpeg", ".png"}:
+                continue
+            ad = Path(f.name).stem.casefold()
             if not f.isfile() or ad not in secilen or f.size > 30_000_000:
                 continue
             veri = tar.extractfile(f).read()

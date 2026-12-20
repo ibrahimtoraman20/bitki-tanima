@@ -2,9 +2,16 @@
 <html lang="tr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bitki Tanıma | Yaprak analizi</title>
+<title>Bitki Tanıma | Ağaç ve yaprak tanıma</title>
+<link rel="icon" href="data:,">
 <style>
-*{box-sizing:border-box}body{background:#f4f5ef;color:#153c34;font:16px/1.5 "Segoe UI",sans-serif;margin:0}
+#prediction{margin-top:18px;padding:20px;background:#153c34;color:#fff;border-radius:14px}
+#prediction h2{margin:0 0 10px;font:26px Georgia}
+#prediction div{display:grid;grid-template-columns: minmax(140px,1fr) 30% 60px;align-items:center;gap:8px;padding:4px 0}
+#prediction span{font-size:14px;color:#d6e5da}
+meter{width:100%;accent-color:#9bd59b}
+
+[hidden]{display:none!important}*{box-sizing:border-box}body{background:#f4f5ef;color:#153c34;font:16px/1.5 "Segoe UI",sans-serif;margin:0}
 main{max-width:1160px;margin:auto;padding:4vh 5%}header,footer,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 header,footer{padding:16px 0;font-size:14px;border-bottom:1px solid #cad7cd}
 header b{letter-spacing:2px}h1{font:normal clamp(38px,5vw,64px) Georgia;margin:32px 0 6px;letter-spacing:-1.5px}
@@ -20,23 +27,27 @@ strong{display:block;font:32px Georgia;margin-top:5px}footer{border:0;color:#526
 @media(max-width:680px){.grid{grid-template-columns:1fr}#metrics{grid-template-columns:1fr 1fr}}
 </style>
 <main>
-<header><b>BİTKİ / 01</b><span>Görüntü işleme &nbsp; · &nbsp; İlk aşama</span></header>
-<h1>Yaprak analizi</h1>
-<p>Tek bir yeşil yaprağı beyaz kâğıda koyun. Fotoğrafı üstten çekin ve kenarlarda boşluk bırakın.</p>
+<header><b>BİTKİ TANIMA</b><span>Görüntü işleme &nbsp; · &nbsp; MobileNetV3</span></header>
+<h1>Ağaç ve yaprak tanıma</h1>
+<p>Bir yaprağı yakından veya ağacı bütünüyle çekin. Şekil ölçümleri için tek yaprağı açık renkli bir zemine koyun.</p>
 <div class="controls"><div>
 <input id="file" type="file" hidden accept="image/jpeg,image/png,image/webp">
 <button id="choose">Fotoğraf seç</button>
 <button id="demo">Örneği dene</button></div><span>JPG · PNG · WebP</span></div>
+<section id="prediction" aria-live="polite" hidden></section>
 <div id="info" role="status"></div>
 <div class="grid">
 <figure><canvas></canvas><figcaption><small>01</small>Giriş görüntüsü</figcaption></figure>
 <figure><canvas></canvas><figcaption><small>02</small>Seçilen bölge</figcaption></figure>
-<figure><canvas></canvas><figcaption><small>03</small>Yaprak sınırı</figcaption></figure>
+<figure><canvas></canvas><figcaption><small>03</small>Bölge sınırı</figcaption></figure>
 </div>
 <div class="grid" id="metrics">
 <div>Görüntüdeki payı<strong>–</strong></div><div>Uzun / kısa eksen<strong>–</strong></div><div>Dairesellik<strong>–</strong></div>
 </div>
-<footer><span>İşlemler bu bilgisayarda yapılır.</span><span>Bu aşamada tür tahmini yapılmaz.</span></footer>
+<details><summary>Hangi ağaçları tanıyabilir?</summary>
+<p>Ak dut, at kestanesi, ceviz, dağ akçaağacı, huş, kestane, kiraz, nar, saplı meşe ve zeytin.</p>
+<p>314 test fotoğrafında 251 doğru tahmin. Yapraklarda 231/272, bütün ağaçlarda 20/42. Çekim gruplarını CLIP belirledi. Özellikle ağaç tahminlerini başka bir fotoğrafla kontrol edin.</p></details>
+<footer><span>İşlemler bu bilgisayarda yapılır.</span><span>Skorlar yalnızca modelin öğrendiği türleri karşılaştırır.</span></footer>
 </main>
 <script>
 const byId = id => document.getElementById(id);
@@ -44,11 +55,30 @@ const [src, mask, edge] = [...document.querySelectorAll('canvas')];
 const values = document.querySelectorAll('strong');
 const buttons = document.querySelectorAll('button');
 const info = byId('info'), file = byId('file');
+const result=byId('prediction');
+function showPrediction(data){
+  result.hidden=false;
+  if(!data.tahmin){result.textContent=data.bilgi;return}
+  const {gorunum,adaylar}=data.tahmin;
+  const title=document.createElement('h2');
+  title.textContent=gorunum+' · '+(adaylar[0].skor<0.5?'Tür belirsiz':'En yakın tür '+adaylar[0].ad);
+  result.append(title);
+  for(const a of adaylar){
+    const row=document.createElement('div'), name=document.createElement('span'),bar=document.createElement('meter');
+    name.textContent=a.ad+' ('+a.tur+')';
+    bar.value=a.skor;bar.setAttribute('aria-label',a.ad);
+    row.append(name,bar,a.skor.toLocaleString('tr-TR',{style:'percent',maximumFractionDigits:1}));
+    result.append(row);
+  }
+  result.append('Model 10 tür arasından seçim yapar. Başka türler de yüksek skor alabilir.');
+}
 function clearAll(){
+  result.replaceChildren();result.hidden=true;
+  mask.parentElement.hidden=edge.parentElement.hidden=byId('metrics').hidden=true;
   for(const c of [src,mask,edge]) c.width=1;
   values.forEach(v=>v.textContent='–');
 }
-async function run(image, label){
+async function run(image, label, sample=false){
   clearAll();
   buttons.forEach(b=>b.disabled=true);
   info.className=''; info.textContent='Görüntü işleniyor…';
@@ -62,9 +92,15 @@ async function run(image, label){
     for(let i=0;i<w*h;i++){
       for(let k=0;k<3;k++) rgb[i*3+k]=pixels.data[i*4+k];
     }
-    const res=await fetch('/analiz',{method:'POST',headers:{'Content-Type':'application/octet-stream','Width-Px':w,'Height-Px':h},body:rgb});
+    const res=await fetch('/analiz',{method:'POST',headers:{'Content-Type':'application/octet-stream','Ornek':sample?'1':'0','Width-Px':w,'Height-Px':h},body:rgb});
     const data=await res.json();
     if(!res.ok) throw new Error(data.hata);
+    showPrediction(data);
+    if(data.sekil_hatasi){
+      info.textContent=label+' · Şekil ölçülemedi. '+data.sekil_hatasi;
+      return;
+    }
+    mask.parentElement.hidden=edge.parentElement.hidden=byId('metrics').hidden=false;
     const binary=new ImageData(w,h);
     for(let i=3;i<binary.data.length;i+=4) binary.data[i]=255;
     for(const i of data.maske) binary.data.set([255,255,255],4*i);
@@ -100,8 +136,8 @@ function demo(){
   for(let y=-65;y<=100;y+=33)for(const d of [-1,1]){
     g.beginPath();g.moveTo(0,y);g.lineTo(d*(68-Math.abs(y-12)*0.27),y-42);g.stroke();
   }
-  run(c,'Yapay örnek');
+  run(c,'Yapay örnek',true);
 }
-byId('demo').onclick=demo;demo();
+byId('demo').onclick=demo;clearAll();info.textContent='Başlamak için fotoğraf seçin veya şekil analizini deneyin.';
 </script>
 </html>

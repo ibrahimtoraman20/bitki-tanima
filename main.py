@@ -6,6 +6,35 @@ from pathlib import Path
 from threading import Thread
 
 from yaprak import analiz
+from tahmin import tahmin
+from io import BytesIO
+
+MODEL = Path(__file__).parent / "model" / "bitki.pt"
+
+
+def incele(rgb, w, h, ornek=False):
+    if len(rgb) != 3*w*h:
+        raise ValueError("Eksik görüntü.")
+    try:
+        sonuc = analiz(rgb, w, h)
+    except ValueError as hata:
+        sonuc = {"sekil_hatasi": str(hata)}
+    if ornek:
+        sonuc["bilgi"] = "Yapay örnek yalnızca şekil ölçümlerini gösterir."
+    elif not MODEL.exists():
+        sonuc["bilgi"] = "Tür tahmini için model/bitki.pt gerekli."
+    else:
+        try:
+            from PIL import Image
+            foto = BytesIO()
+            Image.frombytes("RGB", (w,h), rgb).save(foto, format="PNG")
+            foto.seek(0)
+            sonuc["tahmin"] = tahmin(foto, MODEL)
+        except ImportError:
+            sonuc["bilgi"] = "Tür tahmini için requirements.txt paketlerini kurun."
+        except (OSError, RuntimeError, KeyError, ValueError):
+            sonuc["bilgi"] = "Model açılamadı. Dosyayı ve PyTorch kurulumunu kontrol edin."
+    return sonuc
 
 
 class Uygulama(BaseHTTPRequestHandler):
@@ -31,7 +60,7 @@ class Uygulama(BaseHTTPRequestHandler):
             w, h = int(self.headers["Width-Px"]), int(self.headers["Height-Px"])
             if not (1 <= w <= 480 and 1 <= h <= 480 and int(self.headers["Content-Length"]) == 3*w*h):
                 raise ValueError("Geçersiz görüntü boyutu.")
-            sonuc = analiz(self.rfile.read(3*w*h), w, h)
+            sonuc = incele(self.rfile.read(3*w*h), w, h, self.headers.get("Ornek") == "1")
         except (TypeError, ValueError) as hata:
             return self.gonder(json.dumps({"hata": str(hata)}).encode(), "application/json", 400)
         self.gonder(json.dumps(sonuc).encode(), "application/json")
